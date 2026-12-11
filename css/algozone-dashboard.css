@@ -248,6 +248,16 @@
 .azd-table th[data-sorted="asc"]::after { content: ' ▴'; }
 .azd-table td { color: rgba(240, 234, 214, 0.78); }
 .azd-table tbody tr:hover td { background: rgba(244, 194, 13, 0.035); }
+/* Day-by-day weekday bars */
+#azd-days .azd-kpis { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 640px) { #azd-days .azd-kpis { grid-template-columns: repeat(2, 1fr); } }
+.azd-wd { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6rem; margin-top: 0.6rem; }
+.azd-wd-col { text-align: center; }
+.azd-wd-v { font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.azd-wd-bar { height: 90px; display: flex; align-items: flex-end; justify-content: center; margin: 0.35rem 0; }
+.azd-wd-bar span { width: 60%; max-width: 46px; min-height: 2px; border-radius: 4px 4px 0 0; opacity: 0.75; }
+.azd-wd-d { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(240, 234, 214, 0.45); }
+
 /* Month-by-month heatmap */
 .azd-hm-table { min-width: 860px; font-size: 0.78rem; }
 .azd-hm-table th { cursor: default; text-align: center; }

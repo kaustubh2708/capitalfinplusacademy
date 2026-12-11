@@ -755,6 +755,71 @@
   }
 
   /* ---------------------------------------------------------------
+     DAY-LEVEL METRICS
+     Same session path as the heatmap, in ₹ on the chosen capital. A session
+     with zero P&L had no trade, so it counts toward drawdown length but not
+     toward winning/losing days or streaks.
+     --------------------------------------------------------------- */
+  var WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+  function dayStats(series, dates, off, amount) {
+    var st = { best: 0, worst: 0, winSum: 0, wins: 0, lossSum: 0, losses: 0,
+      winRun: 0, lossRun: 0, ddDays: 0, wd: [0, 0, 0, 0, 0], wdN: [0, 0, 0, 0, 0] };
+    var run = 0, cum = 0, peak = 0, sincePeak = 0;
+    for (var i = 0; i < series.length; i++) {
+      var v = series[i] * amount;
+      cum += v;
+      if (cum >= peak) { peak = cum; sincePeak = 0; }
+      else if (++sincePeak > st.ddDays) st.ddDays = sincePeak;
+      if (!v) continue;
+      if (v > st.best) st.best = v;
+      if (v < st.worst) st.worst = v;
+      if (v > 0) { st.wins++; st.winSum += v; run = run > 0 ? run + 1 : 1; }
+      else { st.losses++; st.lossSum += v; run = run < 0 ? run - 1 : -1; }
+      if (run > st.winRun) st.winRun = run;
+      if (-run > st.lossRun) st.lossRun = -run;
+      var wd = new Date((dates[i + off] || '') + 'T00:00:00Z').getUTCDay() - 1;
+      if (wd >= 0 && wd < 5) { st.wd[wd] += v; st.wdN[wd]++; }
+    }
+    return st;
+  }
+
+  function renderDays() {
+    var box = el('azd-days');
+    if (!box) return;
+    var series = dailySeries();
+    var st = dayStats(series, DATA.dates || [], series.offset || 0, C.amount);
+    var traded = st.wins + st.losses;
+    function tile(n, label, c) {
+      return '<div class="azd-kpi"><div class="azd-kpi-n' + (c ? ' ' + c : '') + '">' + n +
+        '</div><div class="azd-kpi-l">' + label + '</div></div>';
+    }
+    var maxWd = Math.max.apply(null, st.wd.map(Math.abs)) || 1;
+    box.innerHTML =
+      '<div class="azd-kpis">' +
+        tile(inrExact(st.best), 'Best single day', 'pos') +
+        tile(inrExact(st.worst), 'Worst single day', 'neg') +
+        tile(st.wins ? inrExact(st.winSum / st.wins) : '—', 'Avg winning day', 'pos') +
+        tile(st.losses ? inrExact(st.lossSum / st.losses) : '—', 'Avg losing day', 'neg') +
+        tile(traded ? Math.round(st.wins / traded * 100) + '%' : '—', 'Winning days') +
+        tile(st.winRun + ' days', 'Longest winning streak') +
+        tile(st.lossRun + ' days', 'Longest losing streak') +
+        tile(st.ddDays + ' days', 'Longest time below a high') +
+      '</div>' +
+      '<div class="azd-panel-title" style="margin-top:0.5rem;">By weekday</div>' +
+      '<div class="azd-wd">' + WEEKDAYS.map(function (d, i) {
+        var v = st.wd[i], h = Math.round(Math.abs(v) / maxWd * 100);
+        return '<div class="azd-wd-col" title="' + st.wdN[i] + ' trading days">' +
+          '<div class="azd-wd-v ' + cls(v) + '">' + inrShort(v) + '</div>' +
+          '<div class="azd-wd-bar"><span style="height:' + h + '%;background:' +
+          (v >= 0 ? '#4ade80' : '#f87171') + '"></span></div>' +
+          '<div class="azd-wd-d">' + d + '</div></div>';
+      }).join('') + '</div>' +
+      '<p class="azd-mut" style="font-size:0.74rem;margin-top:0.6rem;">' + traded +
+        ' days with at least one trade, out of ' + series.length + ' sessions. Weekday totals cover the whole backtest.</p>';
+  }
+
+  /* ---------------------------------------------------------------
      RISK OF RUIN
 
      Every other number on this page is an average, and averages assume the
@@ -815,8 +880,10 @@
     var p = profile();
     var out = el('azd-calc-out');
     renderMonthly();
+    renderDays();
     if (!p.ok) {
       el('azd-monthly').innerHTML = '';
+      el('azd-days').innerHTML = '';
       out.innerHTML = '<div class="azd-warn"><strong>Not enough capital for one unit.</strong> ' +
         esc(p.note || 'No backtested trades for this combination.') + '</div>';
       return;
